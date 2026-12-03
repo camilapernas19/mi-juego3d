@@ -14,6 +14,10 @@ public class PlayerController : MonoBehaviour
     private float movementY;
     private bool gameEnded = false;
 
+    // Movimiento con mouse
+    private Vector3 targetPos;
+    [SerializeField] private bool isMoving = false;
+
     public float speed = 10;
 
     public TextMeshProUGUI countText;
@@ -40,6 +44,35 @@ public class PlayerController : MonoBehaviour
         winTextObject.SetActive(false);
     }
 
+    void Update()
+    {
+        if (gameEnded) return;
+
+        isMoving = false;
+
+        if (Pointer.current != null &&
+            Pointer.current.press.isPressed &&
+            Camera.main != null)
+        {
+            Vector2 aimPosition = Pointer.current.position.ReadValue();
+
+            Ray ray = Camera.main.ScreenPointToRay(aimPosition);
+
+            Debug.DrawRay(ray.origin, ray.direction * 50, Color.yellow);
+
+            RaycastHit hit;
+
+            if (Physics.Raycast(ray, out hit))
+            {
+                if (hit.collider.gameObject.layer == LayerMask.NameToLayer("Ground"))
+                {
+                    targetPos = hit.point;
+                    isMoving = true;
+                }
+            }
+        }
+    }
+
     void OnMove(InputValue movementValue)
     {
         if (gameEnded) return;
@@ -54,9 +87,27 @@ public class PlayerController : MonoBehaviour
     {
         if (gameEnded) return;
 
+        // Movimiento con teclado
         Vector3 movement = new Vector3(movementX, 0f, movementY);
 
         rb.AddForce(movement * speed);
+
+        // Movimiento con mouse
+        if (isMoving)
+        {
+            Vector3 direction = targetPos - rb.position;
+            direction.y = 0f;
+
+            if (direction.magnitude > 0.5f)
+            {
+                direction.Normalize();
+                rb.AddForce(direction * speed);
+            }
+            else
+            {
+                isMoving = false;
+            }
+        }
     }
 
     void OnTriggerEnter(Collider other)
@@ -127,7 +178,7 @@ public class PlayerController : MonoBehaviour
         {
             gameEnded = true;
 
-            // Explosión al perder
+            // Explosion al perder
             if (loseEffect != null)
             {
                 GameObject explosion = Instantiate(
@@ -136,10 +187,8 @@ public class PlayerController : MonoBehaviour
                     Quaternion.identity
                 );
 
-                // Tamaño de la explosión
                 explosion.transform.localScale = Vector3.one * 0.5f;
 
-                // Activar todas las partículas
                 ParticleSystem[] particles =
                     explosion.GetComponentsInChildren<ParticleSystem>(true);
 
